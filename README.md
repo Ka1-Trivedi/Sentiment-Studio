@@ -7,7 +7,7 @@
 A Flask-based sentiment analysis app powered by a bidirectional LSTM model that classifies text as Positive or Negative and returns confidence scores through a web interface and REST API.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_App-4F46E5?style=for-the-badge)](https://sentiment-studio.onrender.com)
-[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github)](https://github.com/daivagnaa/Sentiment-Studio)
+[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github)](https://github.com/Ka1-Trivedi/Sentiment-Studio)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=for-the-badge&logo=flask)](https://flask.palletsprojects.com/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
@@ -17,7 +17,7 @@ A Flask-based sentiment analysis app powered by a bidirectional LSTM model that 
 
 **Analyze short text instantly. Get a sentiment label, confidence score, and cleaned input in one response.**
 
-[Live Demo](https://sentiment-studio.onrender.com) · [Report Bug](https://github.com/daivagnaa/Sentiment-Studio/issues) · [Request Feature](https://github.com/daivagnaa/Sentiment-Studio/issues)
+[Live Demo](https://sentiment-studio-gilt.vercel.app) · [Report Bug](https://github.com/Ka1-Trivedi/Sentiment-Studio/issues) · [Request Feature](https://github.com/Ka1-Trivedi/Sentiment-Studio/issues)
 
 </div>
 
@@ -310,7 +310,7 @@ gunicorn -w 4 -b 0.0.0.0:5000 app:app
 
 Connect with the project maintainer:
 
-[Email](mailto:devparmar1895@gmail.com) | [LinkedIn](https://in.linkedin.com/in/daivagna-parmar-949315316) | [GitHub](https://github.com/daivagnaa)
+[Email](mailto:kavanmtrivedicomp@gmail.com) | [GitHub](https://github.com/Ka1-Trivedi)
 
 ---
 
