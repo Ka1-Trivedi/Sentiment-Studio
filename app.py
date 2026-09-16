@@ -243,6 +243,9 @@ def predict_sentiment(text: str) -> dict[str, object]:
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024
 
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1, x_prefix=1)
+
 
 @app.get('/')
 def index() -> str:
