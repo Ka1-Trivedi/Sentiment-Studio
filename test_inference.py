@@ -15,4 +15,4 @@ for text in test_cases:
     print(f"Text: {text}")
     print(f"Result: {result}\n")
 
-print("✓ All tests passed!")
+print("[OK] All tests passed!")

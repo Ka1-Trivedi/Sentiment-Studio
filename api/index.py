@@ -20,13 +20,14 @@ class VercelPathFix:
 
     def __call__(self, environ, start_response):
         path = environ.get("PATH_INFO", "")
-        for prefix in ("/api/index.py", "/api/index", "/api"):
+        for prefix in ("/api/index.py", "/api/index"):
             if path == prefix:
                 environ["PATH_INFO"] = "/"
                 break
             elif path.startswith(prefix + "/"):
                 environ["PATH_INFO"] = path[len(prefix):]
                 break
+
         return self.wsgi_app(environ, start_response)
 
 

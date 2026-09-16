@@ -6,12 +6,15 @@ import os
 os.environ.setdefault('CUDA_VISIBLE_DEVICES', '-1')
 os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')
 
+import json
 import re
+import string
 import threading
 import shutil
 import tempfile
 from pathlib import Path
 
+import numpy as np
 from flask import Flask, render_template, request
 
 
@@ -19,6 +22,8 @@ BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "Models"
 MODEL_PATH = MODELS_DIR / "sentiment_model.keras"
 VECTORIZER_PATH = MODELS_DIR / "text_vectorizer"
+NPZ_WEIGHTS_PATH = MODELS_DIR / "model_weights.npz"
+VOCAB_PATH = MODELS_DIR / "vocab.json"
 
 
 EMOJI_MAP = {
@@ -127,9 +132,76 @@ def load_artifacts():
 # The model is NOT loaded at import time. It is loaded on the first request.
 # This lets gunicorn bind to the port immediately so Render doesn't time out.
 
+_numpy_weights = None
+_numpy_vocab = None
 _model = None
 _vectorizer = None
 _predict_lock = threading.Lock()
+
+
+def _run_numpy_infer(cleaned_text: str) -> float:
+    global _numpy_weights, _numpy_vocab
+    if _numpy_weights is None or _numpy_vocab is None:
+        _numpy_weights = dict(np.load(NPZ_WEIGHTS_PATH))
+        with open(VOCAB_PATH, 'r', encoding='utf-8') as vf:
+            _numpy_vocab = json.load(vf)
+
+    c_text = cleaned_text.lower()
+    translator = str.maketrans('', '', string.punctuation)
+    c_text = c_text.translate(translator)
+    tokens = c_text.split()
+    indices = [_numpy_vocab.get(t, 1) for t in tokens][:200]
+    indices += [0] * (200 - len(indices))
+
+    # 1. Embedding
+    x = _numpy_weights['embedding_0'][indices]
+
+    # 2. Forward LSTM
+    W_f = _numpy_weights['bidirectional_0']
+    U_f = _numpy_weights['bidirectional_1']
+    b_f = _numpy_weights['bidirectional_2']
+    h_f = np.zeros(128)
+    c_f = np.zeros(128)
+    out_f = []
+    for t in range(200):
+        z = np.dot(x[t], W_f) + np.dot(h_f, U_f) + b_f
+        i = 1 / (1 + np.exp(-np.clip(z[0:128], -30, 30)))
+        f = 1 / (1 + np.exp(-np.clip(z[128:256], -30, 30)))
+        c_cand = np.tanh(z[256:384])
+        o = 1 / (1 + np.exp(-np.clip(z[384:512], -30, 30)))
+        c_f = f * c_f + i * c_cand
+        h_f = o * np.tanh(c_f)
+        out_f.append(h_f)
+    out_f = np.array(out_f)
+
+    # 3. Backward LSTM
+    W_b = _numpy_weights['bidirectional_3']
+    U_b = _numpy_weights['bidirectional_4']
+    b_b = _numpy_weights['bidirectional_5']
+    h_b = np.zeros(128)
+    c_b = np.zeros(128)
+    out_b = []
+    for t in reversed(range(200)):
+        z = np.dot(x[t], W_b) + np.dot(h_b, U_b) + b_b
+        i = 1 / (1 + np.exp(-np.clip(z[0:128], -30, 30)))
+        f = 1 / (1 + np.exp(-np.clip(z[128:256], -30, 30)))
+        c_cand = np.tanh(z[256:384])
+        o = 1 / (1 + np.exp(-np.clip(z[384:512], -30, 30)))
+        c_b = f * c_b + i * c_cand
+        h_b = o * np.tanh(c_b)
+        out_b.append(h_b)
+    out_b.reverse()
+    out_b = np.array(out_b)
+
+    # 4. GlobalMaxPooling1D
+    pooled = np.maximum.reduce(np.concatenate([out_f, out_b], axis=-1), axis=0)
+
+    # 5. Dense layers
+    d1 = np.maximum(0, np.dot(pooled, _numpy_weights['dense_0']) + _numpy_weights['dense_1'])
+    d2 = np.maximum(0, np.dot(d1, _numpy_weights['dense_1_0']) + _numpy_weights['dense_1_1'])
+    d3 = np.maximum(0, np.dot(d2, _numpy_weights['dense_2_0']) + _numpy_weights['dense_2_1'])
+    z_out = np.dot(d3, _numpy_weights['dense_3_0']) + _numpy_weights['dense_3_1']
+    return float(1 / (1 + np.exp(-np.clip(z_out[0], -30, 30))))
 
 
 def _get_models():
@@ -141,21 +213,20 @@ def _get_models():
 
 
 def predict_sentiment(text: str) -> dict[str, object]:
-    import tensorflow as tf
-
     cleaned_text = clean_text(text)
     with _predict_lock:
-        model, vectorizer = _get_models()
-        vectorized = vectorizer(tf.constant([cleaned_text]))
-
-        # Extract tensor from TFSMLayer dict output
-        if isinstance(vectorized, dict):
-            # TFSMLayer returns dict; extract the actual output
-            vectorized_text = list(vectorized.values())[0]
+        if NPZ_WEIGHTS_PATH.exists() and VOCAB_PATH.exists():
+            score = _run_numpy_infer(cleaned_text)
         else:
-            vectorized_text = vectorized
+            import tensorflow as tf
+            model, vectorizer = _get_models()
+            vectorized = vectorizer(tf.constant([cleaned_text]))
+            if isinstance(vectorized, dict):
+                vectorized_text = list(vectorized.values())[0]
+            else:
+                vectorized_text = vectorized
+            score = float(model(vectorized_text, training=False)[0][0])
 
-        score = float(model(vectorized_text, training=False)[0][0])
     is_positive = score >= 0.5
     label = 'Positive' if is_positive else 'Negative'
     confidence = score if is_positive else 1 - score
@@ -166,6 +237,7 @@ def predict_sentiment(text: str) -> dict[str, object]:
         'confidence': round(confidence * 100, 2),
         'cleaned_text': cleaned_text,
     }
+
 
 
 app = Flask(__name__)

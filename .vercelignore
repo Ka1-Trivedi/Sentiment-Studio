@@ -16,3 +16,6 @@ __pycache__/
 .env.*
 venv/
 .venv/
+Models/sentiment_model.keras
+Models/text_vectorizer/
+Models/text_vectorizer.keras
