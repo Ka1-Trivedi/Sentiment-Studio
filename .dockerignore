@@ -34,4 +34,5 @@ inspect_vectorizer.py
 README.md
 docker-compose.yml
 Dockerfile
+Dockerfile.cli
 .dockerignore

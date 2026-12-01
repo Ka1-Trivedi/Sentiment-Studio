@@ -11,7 +11,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py test_inference.py ./
+COPY app.py sentiment_engine.py test_inference.py ./
 COPY templates/ ./templates/
 COPY static/ ./static/
 COPY Models/model_weights.npz Models/vocab.json ./Models/

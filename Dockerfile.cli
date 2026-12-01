@@ -1,0 +1,18 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir "numpy>=1.24.0,<3.0"
+
+COPY sentiment_engine.py cli.py ./
+COPY Models/model_weights.npz Models/vocab.json ./Models/
+
+RUN useradd --create-home --shell /bin/bash appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
+ENTRYPOINT ["python", "cli.py"]
